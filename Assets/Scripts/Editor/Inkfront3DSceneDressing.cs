@@ -5,68 +5,63 @@ using UnityEngine;
 
 public static class Inkfront3DSceneDressing
 {
-    const string RootName = "Kenney Asset Dressing";
-    const string SpaceStation = "Assets/3D/kenney_space-station-kit/Models/FBX format/";
-    const string ModularSpace = "Assets/3D/kenney_modular-space-kit_1.0/Models/FBX format/";
-    const string Factory = "Assets/3D/kenney_factory-kit_3.0/Models/FBX format/";
-    const string Prototype = "Assets/3D/kenney_prototype-kit/Models/FBX format/";
+    const string LegacyRootName = "Kenney Asset Dressing";
+    const string RootName = "Desert Shooter 2D Dressing";
+    const string DesertRoot = "Assets/Desert Shooter Bundle/PNG/";
+    const float PixelsPerUnit = 16f;
 
-    [MenuItem("Inkfront/Apply 3D Command Room Dressing")]
+    [MenuItem("Inkfront/Apply Desert Shooter 2D Dressing")]
     public static void ApplyCommandRoomDressing()
     {
         var root = ResetRoot();
         ConfigurePrototypeController();
         ClearFallbackGeometry();
-        ConfigureCameraAndLights();
-        BuildFloorLanguage(root);
-        BuildRoomShell(root);
-        BuildCommandStations(root);
-        BuildGameplayReadableMarkers(root);
-        BuildIndustrialBackline(root);
-        BuildForegroundDepth(root);
+        ConfigureCamera();
+        ConfigureDesertSprites();
+        BuildSandMap(root);
+        BuildBases(root);
+        BuildCoverAndProps(root);
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
-        Debug.Log("Inkfront 3D command room dressing applied using FBX assets. Center lane remains clear for gameplay.");
+        Debug.Log("Desert Shooter 2D dressing applied. Existing 3D Kenney dressing has been replaced with sprite map assets.");
     }
 
-    [MenuItem("Inkfront/Clear 3D Command Room Dressing")]
+    [MenuItem("Inkfront/Clear Desert Shooter 2D Dressing")]
     public static void ClearCommandRoomDressing()
     {
-        var existing = GameObject.Find(RootName);
-        if (existing != null)
-        {
-            Object.DestroyImmediate(existing);
-            EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
-        }
+        DestroyRoot(RootName);
+        DestroyRoot(LegacyRootName);
+        EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
     }
 
-    [MenuItem("Inkfront/Frame 3D Command Room Camera")]
+    [MenuItem("Inkfront/Frame Desert Shooter 2D Camera")]
     public static void FrameCommandRoomCamera()
     {
-        ConfigureCameraAndLights();
+        ConfigureCamera();
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
-        Debug.Log("Inkfront 3D command room camera framed for a perspective battle view.");
     }
 
     static Transform ResetRoot()
     {
-        var existing = GameObject.Find(RootName);
+        DestroyRoot(RootName);
+        DestroyRoot(LegacyRootName);
+        var root = new GameObject(RootName).transform;
+        Undo.RegisterCreatedObjectUndo(root.gameObject, "Create Desert Shooter 2D Dressing");
+        return root;
+    }
+
+    static void DestroyRoot(string name)
+    {
+        var existing = GameObject.Find(name);
         if (existing != null)
         {
             Object.DestroyImmediate(existing);
         }
-
-        var root = new GameObject(RootName).transform;
-        Undo.RegisterCreatedObjectUndo(root.gameObject, "Create Kenney Asset Dressing");
-        return root;
     }
 
     static void ConfigurePrototypeController()
     {
         var controller = Object.FindObjectOfType<InkfrontPrototype>();
-        if (controller == null)
-        {
-            return;
-        }
+        if (controller == null) return;
 
         var serialized = new SerializedObject(controller);
         var fallback = serialized.FindProperty("generateFallbackGeometry");
@@ -84,155 +79,165 @@ public static class Inkfront3DSceneDressing
         foreach (var name in names)
         {
             var obj = GameObject.Find(name);
-            if (obj != null)
-            {
-                Object.DestroyImmediate(obj);
-            }
-        }
-
-        var markers = Object.FindObjectsOfType<Transform>();
-        foreach (var marker in markers)
-        {
-            if (marker != null && marker.name == "Grid Marker")
-            {
-                Object.DestroyImmediate(marker.gameObject);
-            }
+            if (obj != null) Object.DestroyImmediate(obj);
         }
     }
 
-    static void ConfigureCameraAndLights()
+    static void ConfigureCamera()
     {
         var camera = Camera.main;
-        if (camera != null)
-        {
-            Undo.RecordObject(camera.transform, "Frame Inkfront Camera");
-            Undo.RecordObject(camera, "Frame Inkfront Camera");
-            camera.transform.position = new Vector3(0f, 7.4f, -11.2f);
-            camera.transform.LookAt(new Vector3(0f, 0.05f, 0.35f));
-            camera.orthographic = false;
-            camera.fieldOfView = 40f;
-            camera.nearClipPlane = 0.1f;
-            camera.farClipPlane = 80f;
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(0.025f, 0.035f, 0.055f);
-            EditorUtility.SetDirty(camera);
-        }
+        if (camera == null) return;
 
+        Undo.RecordObject(camera.transform, "Frame Desert Shooter Camera");
+        Undo.RecordObject(camera, "Frame Desert Shooter Camera");
+        camera.transform.position = new Vector3(0f, 13f, 0f);
+        camera.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+        camera.orthographic = true;
+        camera.orthographicSize = 6.05f;
+        camera.nearClipPlane = 0.1f;
+        camera.farClipPlane = 40f;
+        camera.clearFlags = CameraClearFlags.SolidColor;
+        camera.backgroundColor = new Color(0.78f, 0.62f, 0.48f);
+        EditorUtility.SetDirty(camera);
+
+        RenderSettings.fog = false;
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-        RenderSettings.ambientLight = new Color(0.16f, 0.19f, 0.24f);
-        RenderSettings.fog = true;
-        RenderSettings.fogColor = new Color(0.025f, 0.035f, 0.055f);
-        RenderSettings.fogDensity = 0.018f;
-
-        EnsureLight("Key Tactical Light", LightType.Directional, new Vector3(0f, 8f, -4f), Quaternion.Euler(55f, -35f, 0f), 1.25f, new Color(0.82f, 0.92f, 1f));
-        EnsureLight("Blue Table Glow", LightType.Point, new Vector3(-2.8f, 2.1f, -1f), Quaternion.identity, 3.6f, new Color(0.2f, 0.7f, 1f), 9f);
-        EnsureLight("Red Gate Glow", LightType.Point, new Vector3(6.8f, 2.4f, 1.8f), Quaternion.identity, 2.4f, new Color(1f, 0.18f, 0.08f), 7f);
+        RenderSettings.ambientLight = Color.white;
     }
 
-    static void EnsureLight(string name, LightType type, Vector3 position, Quaternion rotation, float intensity, Color color, float range = 10f)
+    static void ConfigureDesertSprites()
     {
-        var light = GameObject.Find(name)?.GetComponent<Light>();
-        if (light == null)
+        var guids = AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Desert Shooter Bundle/PNG" });
+        foreach (var guid in guids)
         {
-            light = new GameObject(name).AddComponent<Light>();
-            Undo.RegisterCreatedObjectUndo(light.gameObject, "Create Light");
-        }
+            var path = AssetDatabase.GUIDToAssetPath(guid);
+            var importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer == null) continue;
 
-        light.type = type;
-        light.intensity = intensity;
-        light.color = color;
-        light.range = range;
-        light.transform.position = position;
-        light.transform.rotation = rotation;
-    }
-
-    static void BuildFloorLanguage(Transform root)
-    {
-        var floor = CreateGroup(root, "01 Floor And Playfield");
-        for (int x = -3; x <= 3; x++)
-        {
-            for (int z = -2; z <= 2; z++)
+            var dirty = false;
+            if (importer.textureType != TextureImporterType.Sprite)
             {
-                Place(SpaceStation + "floor-panel.fbx", floor, "Station Floor " + x + "," + z, new Vector3(x * 2f, -0.12f, z * 2f), Vector3.zero, Vector3.one * 1.95f);
+                importer.textureType = TextureImporterType.Sprite;
+                dirty = true;
+            }
+
+            if (importer.spriteImportMode != SpriteImportMode.Single)
+            {
+                importer.spriteImportMode = SpriteImportMode.Single;
+                dirty = true;
+            }
+
+            if (!Mathf.Approximately(importer.spritePixelsPerUnit, PixelsPerUnit))
+            {
+                importer.spritePixelsPerUnit = PixelsPerUnit;
+                dirty = true;
+            }
+
+            if (dirty)
+            {
+                importer.filterMode = FilterMode.Point;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.alphaIsTransparency = true;
+                importer.mipmapEnabled = false;
+                importer.SaveAndReimport();
+            }
+        }
+    }
+
+    static void BuildSandMap(Transform root)
+    {
+        var map = CreateGroup(root, "01 Sand Map");
+        for (int x = -12; x <= 12; x++)
+        {
+            for (int z = -7; z <= 7; z++)
+            {
+                Place(TilePath(SandTileId(x, z)), map, "Sand Tile", new Vector3(x, 0f, z), Vector2.one * 1.02f, -30, Color.white);
             }
         }
 
-        Place(SpaceStation + "floor-detail.fbx", floor, "Center Data Plate", new Vector3(0f, 0.02f, 0f), Vector3.zero, new Vector3(5.6f, 0.08f, 3.3f));
-        Place(Prototype + "target-a-square.fbx", floor, "Alliance Objective Marker", new Vector3(-7.35f, 0.07f, -2.6f), new Vector3(0f, 0f, 0f), Vector3.one * 0.8f);
-        Place(Prototype + "target-b-square.fbx", floor, "Enemy Objective Marker", new Vector3(7.35f, 0.07f, 2.6f), new Vector3(0f, 0f, 0f), Vector3.one * 0.8f);
+        BuildCompound(map, "Alliance Compound", -10, -7, -4, 4, new[] { 1, 2, 19, 20 }, new Color(0.9f, 0.84f, 1f, 1f));
+        BuildCompound(map, "Raider Compound", 7, 10, -4, 4, new[] { 10, 11, 12, 28 }, new Color(0.94f, 0.95f, 1f, 1f));
+        BuildBorder(map);
+        BuildRoad(map);
+    }
 
-        for (int z = -4; z <= 4; z += 2)
+    static void BuildBases(Transform root)
+    {
+        var bases = CreateGroup(root, "02 Bases");
+        Place(TilePath(151), bases, "Alliance Bunker", new Vector3(-8.6f, 0.08f, 0f), new Vector2(1.8f, 2.6f), -5, new Color(0.82f, 0.95f, 1f));
+        Place(TilePath(151), bases, "Raider Outpost", new Vector3(8.6f, 0.08f, 0f), new Vector2(1.8f, 2.6f), -5, new Color(1f, 0.74f, 0.62f));
+    }
+
+    static void BuildCoverAndProps(Transform root)
+    {
+        var props = CreateGroup(root, "03 Cover And Props");
+        for (int z = -3; z <= 3; z += 3)
         {
-            Place(SpaceStation + "rail.fbx", floor, "Left Safety Rail " + z, new Vector3(-8.65f, 0.1f, z), new Vector3(0f, 90f, 0f), Vector3.one);
-            Place(SpaceStation + "rail.fbx", floor, "Right Safety Rail " + z, new Vector3(8.65f, 0.1f, z), new Vector3(0f, -90f, 0f), Vector3.one);
+            Place(TilePath(167), props, "Blue Cover", new Vector3(-5.6f, 0.05f, z), Vector2.one, -10, Color.white);
+            Place(TilePath(172), props, "Red Cover", new Vector3(5.6f, 0.05f, z), Vector2.one, -10, Color.white);
+        }
+
+        var positions = new[]
+        {
+            new Vector3(-11f, 0.06f, -6f), new Vector3(-6.4f, 0.06f, 5.4f),
+            new Vector3(6.4f, 0.06f, -5.4f), new Vector3(11f, 0.06f, 6f)
+        };
+
+        for (int i = 0; i < positions.Length; i++)
+        {
+            var path = TilePath(i % 3 == 0 ? 99 : i % 3 == 1 ? 105 : 42);
+            Place(path, props, "Desert Prop", positions[i], Vector2.one * 1.05f, -8, Color.white);
         }
     }
 
-    static void BuildRoomShell(Transform root)
+    static void BuildRoad(Transform parent)
     {
-        var shell = CreateGroup(root, "02 Room Shell");
-        for (int x = -4; x <= 4; x++)
+        for (int z = -7; z <= 7; z++)
         {
-            Place(ModularSpace + "template-wall.fbx", shell, "Back Wall " + x, new Vector3(x * 2f, 0f, 6.6f), new Vector3(0f, 180f, 0f), Vector3.one * 1.25f);
-            if (x % 2 == 0)
+            Place(TilePath(11), parent, "Center Road", new Vector3(-1f, 0.025f, z), Vector2.one * 1.05f, -18, Color.white);
+            Place(TilePath(12), parent, "Center Road", new Vector3(0f, 0.025f, z), Vector2.one * 1.05f, -18, Color.white);
+            Place(TilePath(13), parent, "Center Road", new Vector3(1f, 0.025f, z), Vector2.one * 1.05f, -18, Color.white);
+        }
+
+        for (int x = -6; x <= 6; x++)
+        {
+            if (Mathf.Abs(x) <= 1) continue;
+            Place(TilePath(20), parent, "Cross Lane", new Vector3(x, 0.02f, 0f), Vector2.one * 1.04f, -19, Color.white);
+        }
+    }
+
+    static void BuildCompound(Transform parent, string name, int minX, int maxX, int minZ, int maxZ, int[] tileIds, Color tint)
+    {
+        for (var x = minX; x <= maxX; x++)
+        {
+            for (var z = minZ; z <= maxZ; z++)
             {
-                Place(SpaceStation + "wall-window.fbx", shell, "Observation Window " + x, new Vector3(x * 2f, 0.05f, 6.25f), new Vector3(0f, 180f, 0f), Vector3.one);
+                var edge = x == minX || x == maxX || z == minZ || z == maxZ;
+                var id = edge ? tileIds[0] : tileIds[Mathf.Abs((x + z) % tileIds.Length)];
+                Place(TilePath(id), parent, name, new Vector3(x, 0.015f, z), Vector2.one * 1.03f, edge ? -21 : -22, tint);
             }
         }
+    }
 
-        for (int z = -2; z <= 2; z++)
+    static void BuildBorder(Transform parent)
+    {
+        for (int x = -12; x <= 12; x++)
         {
-            Place(ModularSpace + "template-wall.fbx", shell, "Left Side Wall " + z, new Vector3(-9.7f, 0f, z * 2f), new Vector3(0f, 90f, 0f), Vector3.one * 1.15f);
-            Place(ModularSpace + "template-wall.fbx", shell, "Right Side Wall " + z, new Vector3(9.7f, 0f, z * 2f), new Vector3(0f, -90f, 0f), Vector3.one * 1.15f);
+            Place(TilePath(20), parent, "North Border", new Vector3(x, 0.01f, 7f), Vector2.one * 1.03f, -23, new Color(0.94f, 0.82f, 0.68f, 1f));
+            Place(TilePath(20), parent, "South Border", new Vector3(x, 0.01f, -7f), Vector2.one * 1.03f, -23, new Color(0.94f, 0.82f, 0.68f, 1f));
         }
-
-        Place(ModularSpace + "gate.fbx", shell, "Enemy Bay Gate", new Vector3(7.85f, 0.2f, 0f), new Vector3(0f, -90f, 0f), Vector3.one * 1.4f);
-        Place(ModularSpace + "gate-lasers.fbx", shell, "Enemy Bay Laser Warning", new Vector3(7.95f, 0.35f, 0f), new Vector3(0f, -90f, 0f), Vector3.one * 1.15f);
-        Place(SpaceStation + "door-double-closed.fbx", shell, "Alliance Command Door", new Vector3(-7.85f, 0.2f, 0f), new Vector3(0f, 90f, 0f), Vector3.one * 1.2f);
     }
 
-    static void BuildCommandStations(Transform root)
+    static int SandTileId(int x, int z)
     {
-        var stations = CreateGroup(root, "03 Command Stations");
-        Place(SpaceStation + "table-display.fbx", stations, "Main Hologram Table", new Vector3(0f, 0.16f, -4.85f), Vector3.zero, new Vector3(1.45f, 1.1f, 1.45f));
-        Place(SpaceStation + "table-display-small.fbx", stations, "Left Tactical Console", new Vector3(-4.8f, 0.12f, -5.45f), new Vector3(0f, 18f, 0f), Vector3.one);
-        Place(SpaceStation + "table-display-small.fbx", stations, "Right Tactical Console", new Vector3(4.8f, 0.12f, -5.45f), new Vector3(0f, -18f, 0f), Vector3.one);
-        Place(SpaceStation + "chair-armrest-headrest.fbx", stations, "Commander Chair", new Vector3(0f, 0.05f, -6.25f), new Vector3(0f, 0f, 0f), Vector3.one);
-        Place(SpaceStation + "chair.fbx", stations, "Left Operator Chair", new Vector3(-4.8f, 0.05f, -6.25f), new Vector3(0f, 20f, 0f), Vector3.one);
-        Place(SpaceStation + "chair.fbx", stations, "Right Operator Chair", new Vector3(4.8f, 0.05f, -6.25f), new Vector3(0f, -20f, 0f), Vector3.one);
-
-        Place(SpaceStation + "display-wall-wide.fbx", stations, "Back Strategy Display", new Vector3(0f, 1.2f, 6.05f), new Vector3(0f, 180f, 0f), new Vector3(1.6f, 1.25f, 1.2f));
-        Place(SpaceStation + "computer-wide.fbx", stations, "Left Back Computer", new Vector3(-5.2f, 0.45f, 5.55f), new Vector3(0f, 180f, 0f), Vector3.one);
-        Place(SpaceStation + "computer-wide.fbx", stations, "Right Back Computer", new Vector3(5.2f, 0.45f, 5.55f), new Vector3(0f, 180f, 0f), Vector3.one);
+        if ((x * 11 + z * 7) % 17 == 0) return 21;
+        if ((x + z) % 11 == 0) return 22;
+        return 19;
     }
 
-    static void BuildGameplayReadableMarkers(Transform root)
+    static string TilePath(int oneBasedTileId)
     {
-        var markers = CreateGroup(root, "04 Gameplay Readability");
-        Place(Prototype + "wall-low.fbx", markers, "Alliance Blue Cover", new Vector3(-6.4f, 0.08f, -4.6f), Vector3.zero, new Vector3(1.4f, 0.8f, 0.8f));
-        Place(Prototype + "wall-low.fbx", markers, "Enemy Red Cover", new Vector3(6.4f, 0.08f, 4.6f), new Vector3(0f, 180f, 0f), new Vector3(1.4f, 0.8f, 0.8f));
-        Place(Prototype + "target-a-round.fbx", markers, "Draw Start Pad", new Vector3(-6.95f, 0.08f, 0f), Vector3.zero, Vector3.one * 0.7f);
-        Place(Prototype + "target-b-round.fbx", markers, "Enemy Spawn Pad", new Vector3(6.95f, 0.08f, 0f), Vector3.zero, Vector3.one * 0.7f);
-    }
-
-    static void BuildIndustrialBackline(Transform root)
-    {
-        var backline = CreateGroup(root, "05 Industrial Backline");
-        Place(Factory + "pipe-large-long.fbx", backline, "Overhead Pipe A", new Vector3(-4.4f, 2.4f, 5.95f), new Vector3(0f, 90f, 0f), Vector3.one * 1.15f);
-        Place(Factory + "pipe-large-bend.fbx", backline, "Overhead Pipe Bend L", new Vector3(-7.1f, 2.4f, 5.95f), new Vector3(0f, 90f, 0f), Vector3.one * 1.15f);
-        Place(Factory + "pipe-large-long.fbx", backline, "Overhead Pipe B", new Vector3(4.4f, 2.4f, 5.95f), new Vector3(0f, 90f, 0f), Vector3.one * 1.15f);
-        Place(Factory + "robot-arm-a.fbx", backline, "Left Maintenance Arm", new Vector3(-8.15f, 0.1f, 4.55f), new Vector3(0f, 115f, 0f), Vector3.one);
-        Place(Factory + "robot-arm-b.fbx", backline, "Right Maintenance Arm", new Vector3(8.15f, 0.1f, 4.55f), new Vector3(0f, -115f, 0f), Vector3.one);
-        Place(Factory + "screen-panel-wide.fbx", backline, "Diagnostics Panel", new Vector3(0f, 0.7f, 5.25f), new Vector3(0f, 180f, 0f), Vector3.one);
-    }
-
-    static void BuildForegroundDepth(Transform root)
-    {
-        var foreground = CreateGroup(root, "06 Foreground Depth");
-        Place(SpaceStation + "container-wide.fbx", foreground, "Left Foreground Cargo", new Vector3(-8.2f, 0.05f, -5.8f), new Vector3(0f, 22f, 0f), Vector3.one);
-        Place(SpaceStation + "container-tall.fbx", foreground, "Right Foreground Cargo", new Vector3(8.1f, 0.05f, -5.7f), new Vector3(0f, -18f, 0f), Vector3.one);
-        Place(SpaceStation + "stairs-small-edges.fbx", foreground, "Left Service Step", new Vector3(-6.6f, 0.05f, -6.4f), new Vector3(0f, 24f, 0f), Vector3.one);
-        Place(SpaceStation + "stairs-small-edges.fbx", foreground, "Right Service Step", new Vector3(6.6f, 0.05f, -6.4f), new Vector3(0f, -24f, 0f), Vector3.one);
+        return DesertRoot + "Tiles/Tiles/tile_" + Mathf.Max(0, oneBasedTileId - 1).ToString("0000") + ".png";
     }
 
     static Transform CreateGroup(Transform parent, string name)
@@ -242,28 +247,32 @@ public static class Inkfront3DSceneDressing
         return group;
     }
 
-    static GameObject Place(string assetPath, Transform parent, string name, Vector3 position, Vector3 euler, Vector3 scale)
+    static GameObject Place(string spritePath, Transform parent, string name, Vector3 position, Vector2 size, int sortingOrder, Color tint)
     {
-        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
-        if (prefab == null)
+        var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(spritePath);
+        if (sprite == null)
         {
-            Debug.LogWarning("Missing 3D asset: " + assetPath);
+            Debug.LogWarning("Missing Desert Shooter sprite: " + spritePath);
             return null;
         }
 
-        var instance = PrefabUtility.InstantiatePrefab(prefab) as GameObject;
-        if (instance == null)
-        {
-            return null;
-        }
+        var obj = new GameObject(name);
+        Undo.RegisterCreatedObjectUndo(obj, "Place " + name);
+        obj.transform.SetParent(parent, false);
+        obj.transform.position = position;
+        obj.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
 
-        Undo.RegisterCreatedObjectUndo(instance, "Place " + name);
-        instance.name = name;
-        instance.transform.SetParent(parent, false);
-        instance.transform.localPosition = position;
-        instance.transform.localRotation = Quaternion.Euler(euler);
-        instance.transform.localScale = scale;
-        return instance;
+        var renderer = obj.AddComponent<SpriteRenderer>();
+        renderer.sprite = sprite;
+        renderer.color = tint;
+        renderer.sortingOrder = sortingOrder;
+
+        var spriteSize = sprite.bounds.size;
+        obj.transform.localScale = new Vector3(
+            spriteSize.x > 0f ? size.x / spriteSize.x : 1f,
+            spriteSize.y > 0f ? size.y / spriteSize.y : 1f,
+            1f);
+        return obj;
     }
 }
 #endif

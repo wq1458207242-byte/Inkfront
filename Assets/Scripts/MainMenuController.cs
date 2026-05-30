@@ -26,6 +26,7 @@ public class MainMenuController : MonoBehaviour
 
     public void LoadBattleScene()
     {
+        AudioManager.Instance?.PlaySound("Select", 0.6f);
         SceneManager.LoadScene(battleSceneName);
     }
 

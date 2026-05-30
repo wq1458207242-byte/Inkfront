@@ -28,6 +28,23 @@ public static class InkfrontUiKit
     public const string RankBadge = "Assets/UI/kenney_ranks-pack/PNG/Default size/Bronze/rank010.png";
     public const string CursorBrush = "Assets/UI/kenney_cursor-pack/PNG/Basic/Default/drawing_brush.png";
 
+    public const string DesertFrameBlue = "Assets/Desert Shooter Bundle/PNG/Interface/Tiles/Frames/Blue Inside White Frame/SPR_Blue_Inside_White_Frame_5.png";
+    public const string DesertFrameRed = "Assets/Desert Shooter Bundle/PNG/Interface/Tiles/Frames/Red Inside White Frame/SPR_Red_Inside_White_Frame_5.png";
+    public const string DesertFrameYellow = "Assets/Desert Shooter Bundle/PNG/Interface/Tiles/Frames/Yellow Inside Purple Frame/SPR_Yellow_Inside_Purple_Frame_5.png";
+    public const string DesertFrameBluePrefix = "Assets/Desert Shooter Bundle/PNG/Interface/Tiles/Frames/Blue Inside White Frame/SPR_Blue_Inside_White_Frame_";
+    public const string DesertFrameRedPrefix = "Assets/Desert Shooter Bundle/PNG/Interface/Tiles/Frames/Red Inside White Frame/SPR_Red_Inside_White_Frame_";
+    public const string DesertFrameYellowPrefix = "Assets/Desert Shooter Bundle/PNG/Interface/Tiles/Frames/Yellow Inside Purple Frame/SPR_Yellow_Inside_Purple_Frame_";
+    public const string DesertButtonBlue = "Assets/Desert Shooter Bundle/PNG/Interface/Tiles/Buttons/Blue Inside White Frame/SPR_Blue_Inside_White_Frame_5.png";
+    public const string DesertButtonRed = "Assets/Desert Shooter Bundle/PNG/Interface/Tiles/Buttons/Red Inside White Frame/SPR_Red_Inside_White_Frame_5.png";
+    public const string DesertButtonHollow = "Assets/Desert Shooter Bundle/PNG/Interface/Tiles/Buttons/Hollow Inside White Frame/SPR_Hollow_Inside_White_Frame_5.png";
+    public const string DesertButtonBluePrefix = "Assets/Desert Shooter Bundle/PNG/Interface/Tiles/Buttons/Blue Inside White Frame/SPR_Blue_Inside_White_Frame_";
+    public const string DesertButtonRedPrefix = "Assets/Desert Shooter Bundle/PNG/Interface/Tiles/Buttons/Red Inside White Frame/SPR_Red_Inside_White_Frame_";
+    public const string DesertButtonHollowPrefix = "Assets/Desert Shooter Bundle/PNG/Interface/Tiles/Buttons/Hollow Inside White Frame/SPR_Hollow_Inside_White_Frame_";
+    public const string DesertIconRun = "Assets/Desert Shooter Bundle/PNG/Interface/Tiles/Icons/SPR_Icons_1.png";
+    public const string DesertIconTarget = "Assets/Desert Shooter Bundle/PNG/Interface/Tiles/Icons/SPR_Icons_2.png";
+    public const string DesertIconShield = "Assets/Desert Shooter Bundle/PNG/Interface/Tiles/Icons/SPR_Icons_5.png";
+    public const string DesertIconSkull = "Assets/Desert Shooter Bundle/PNG/Interface/Tiles/Icons/SPR_Icons_8.png";
+
     static readonly Dictionary<string, Sprite> SpriteCache = new Dictionary<string, Sprite>();
     static readonly Dictionary<string, Texture2D> TextureCache = new Dictionary<string, Texture2D>();
 

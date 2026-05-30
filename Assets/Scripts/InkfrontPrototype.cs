@@ -1,4 +1,7 @@
 using System.Collections.Generic;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 using UnityEngine;
 
 public class InkfrontPrototype : MonoBehaviour
@@ -6,6 +9,10 @@ public class InkfrontPrototype : MonoBehaviour
     const float GameplayPlaneY = 0.35f;
     const float InkLineVisualYOffset = 0.24f;
     const float AreaFillVisualYOffset = 0.035f;
+    const string DesertRoot = "Assets/Desert Shooter Bundle/PNG/";
+    const string LegacyDressingRootName = "Kenney Asset Dressing";
+    const string DesertDressingRootName = "Desert Shooter 2D Dressing";
+    const float SpritePixelsPerUnit = 16f;
 
     public enum OperationKind { Deployment, OrbitalStrike, Fortification, FieldDevice, TacticalDirective }
     public enum PokerSuit { Spades, Clubs, Hearts, Diamonds }
@@ -174,12 +181,14 @@ public class InkfrontPrototype : MonoBehaviour
     {
         selectedOperationIndex = Mathf.Clamp(index, 0, operations.Length - 1);
         hud?.Refresh();
+        AudioManager.Instance?.PlaySound("Select", 0.5f);
     }
 
     public void TogglePoker(int index)
     {
         selectedPokerIndex = selectedPokerIndex == index ? -1 : Mathf.Clamp(index, 0, pokerHand.Length - 1);
         hud?.Refresh();
+        AudioManager.Instance?.PlaySound("Select", 0.4f);
     }
 
     public void TriggerHandPattern()
@@ -231,6 +240,7 @@ public class InkfrontPrototype : MonoBehaviour
     public void PickTalent(int index)
     {
         rewardOpen = false;
+        AudioManager.Instance?.PlaySound("Coin", 0.7f);
         if (index == 0)
         {
             maxCommand += 1;
@@ -338,26 +348,21 @@ public class InkfrontPrototype : MonoBehaviour
         }
 
         ConfigureFallbackCamera();
-        if (FindObjectOfType<Light>() == null)
-        {
-            var light = new GameObject("Command Table Light").AddComponent<Light>();
-            light.type = LightType.Directional;
-            light.intensity = 1.45f;
-            light.transform.rotation = Quaternion.Euler(52f, -34f, 0f);
-        }
 
-        if (generateFallbackGeometry && GameObject.Find("Kenney Asset Dressing") == null) CreateFallbackGeometry();
+        ClearLegacyDressing();
+        ClearDesertDressing();
+        EnsureDesertDressing();
+        if (generateFallbackGeometry && GameObject.Find(DesertDressingRootName) == null) CreateFallbackGeometry();
     }
 
     void ConfigureFallbackCamera()
     {
-        if (GameObject.Find("Kenney Asset Dressing") != null) return;
-        mainCamera.transform.position = new Vector3(0f, 9.8f, -8.6f);
-        mainCamera.transform.rotation = Quaternion.Euler(62f, 0f, 0f);
+        mainCamera.transform.position = new Vector3(0f, 13f, 0f);
+        mainCamera.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
         mainCamera.orthographic = true;
-        mainCamera.orthographicSize = 6.55f;
+        mainCamera.orthographicSize = 6.05f;
         mainCamera.clearFlags = CameraClearFlags.SolidColor;
-        mainCamera.backgroundColor = new Color(0.035f, 0.045f, 0.06f);
+        mainCamera.backgroundColor = new Color(0.78f, 0.62f, 0.48f);
     }
 
     void BuildPokerDeck()
@@ -471,6 +476,7 @@ public class InkfrontPrototype : MonoBehaviour
         if (command < operation.Cost)
         {
             hud?.ShowHint("Not enough command.");
+            AudioManager.Instance?.PlaySound("Error", 0.6f);
             if (activeInkLine != null) Destroy(activeInkLine.gameObject);
             return;
         }
@@ -521,11 +527,11 @@ public class InkfrontPrototype : MonoBehaviour
             return;
         }
 
-        if (operation.Kind == OperationKind.Deployment) SpawnFriendly(drawnPath[0], drawnPath[drawnPath.Count - 1], power);
-        else if (operation.Kind == OperationKind.OrbitalStrike) StrikeAlongPath(power, 0.75f + power * 0.01f);
-        else if (operation.Kind == OperationKind.Fortification) BuildFortification(power);
-        else if (operation.Kind == OperationKind.FieldDevice) BuildFieldDevice(power, closed);
-        else if (operation.Kind == OperationKind.TacticalDirective) BuildTacticalDirective(power);
+        if (operation.Kind == OperationKind.Deployment) { SpawnFriendly(drawnPath[0], drawnPath[drawnPath.Count - 1], power); AudioManager.Instance?.PlaySound("Shoot", 0.5f); }
+        else if (operation.Kind == OperationKind.OrbitalStrike) { StrikeAlongPath(power, 0.75f + power * 0.01f); AudioManager.Instance?.PlaySound("Explosion", 0.8f); }
+        else if (operation.Kind == OperationKind.Fortification) { BuildFortification(power); AudioManager.Instance?.PlaySound("Shoot", 0.4f); }
+        else if (operation.Kind == OperationKind.FieldDevice) { BuildFieldDevice(power, closed); AudioManager.Instance?.PlaySound("Shoot", 0.5f); }
+        else if (operation.Kind == OperationKind.TacticalDirective) { BuildTacticalDirective(power); AudioManager.Instance?.PlaySound("Shoot", 0.6f); }
 
         operationMastery[selectedOperationIndex] += 0.02f;
         ConsumePokerIfNeeded(hasPoker);
@@ -596,12 +602,15 @@ public class InkfrontPrototype : MonoBehaviour
         var lineVisual = activeInkLine != null ? activeInkLine.gameObject : null;
         for (int i = 0; i < drawnPath.Count; i += 2)
         {
-            var barrier = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var barrier = CreateWorldSprite(
+                "Ink Fortification",
+                DesertRoot + "Tiles/Tiles/tile_0179.png",
+                drawnPath[i] + Vector3.up * 0.28f,
+                new Vector2(1.1f, 1.1f),
+                new Color(0.7f, 1f, 0.72f, 1f),
+                30);
             barrier.name = "Ink Fortification";
             barrier.transform.SetParent(effectRoot);
-            barrier.transform.position = drawnPath[i] + Vector3.up * 0.28f;
-            barrier.transform.localScale = new Vector3(0.7f, 0.58f, 0.28f);
-            barrier.GetComponent<Renderer>().material.color = new Color(0.25f, 0.95f, 0.4f);
             timedEffects.Add(new TimedEffect { Body = barrier, LineVisual = i == 0 ? lineVisual : null, Kind = OperationKind.Fortification, Timer = Mathf.Max(12f, power), Power = power, Radius = 0.95f });
         }
 
@@ -610,14 +619,19 @@ public class InkfrontPrototype : MonoBehaviour
 
     void BuildFieldDevice(float power, bool closed)
     {
-        var device = closed ? CreateFilledArea("Ink Field Device Area", drawnPath, new Color(1f, 0.82f, 0.12f, 0.28f)) : GameObject.CreatePrimitive(PrimitiveType.Cube);
+        var device = closed
+            ? CreateFilledArea("Ink Field Device Area", drawnPath, new Color(1f, 0.82f, 0.12f, 0.28f))
+            : CreateWorldSprite(
+                "Ink Field Device",
+                DesertRoot + "Weapons/Tiles/Yellow/SPR_Tiles_Yellow_1.png",
+                PathCenter() + Vector3.up * 0.18f,
+                new Vector2(0.95f, 0.95f),
+                new Color(1f, 0.9f, 0.35f, 1f),
+                35);
         device.name = "Ink Field Device";
         if (!closed)
         {
             device.transform.SetParent(effectRoot);
-            device.transform.position = PathCenter() + Vector3.up * 0.18f;
-            device.transform.localScale = new Vector3(0.75f, 0.18f, 0.75f);
-            device.GetComponent<Renderer>().material.color = new Color(1f, 0.82f, 0.2f, 0.85f);
         }
 
         timedEffects.Add(new TimedEffect { Body = device, LineVisual = activeInkLine != null ? activeInkLine.gameObject : null, Kind = OperationKind.FieldDevice, Timer = 30f, Power = power, Radius = closed ? 0f : 0.85f, ClosedArea = closed, Path = new List<Vector3>(drawnPath) });
@@ -742,7 +756,7 @@ public class InkfrontPrototype : MonoBehaviour
             {
                 var speedMultiplier = unit.Friendly ? 1f : BarrierSlowMultiplier(unit.Body.transform.position) * enemyGlobalSpeedMultiplier;
                 unit.Body.transform.position += toTarget.normalized * unit.Speed * speedMultiplier * Time.deltaTime;
-                unit.Body.transform.rotation = Quaternion.LookRotation(toTarget.normalized, Vector3.up);
+                FaceSpriteAlongX(unit.Body.transform, toTarget.x);
             }
 
             for (int j = units.Count - 1; j >= 0; j--)
@@ -760,16 +774,18 @@ public class InkfrontPrototype : MonoBehaviour
 
             units[i] = unit;
             if (!unit.Friendly && unit.Body.transform.position.x < -6.95f)
-            {
-                baseHp -= 1;
-                DestroyUnit(unit);
-                units.RemoveAt(i);
-                if (baseHp <= 0)
                 {
-                    ResetRun();
-                    hud?.ShowHint("Base lost. Run restarted.");
+                    baseHp -= 1;
+                    AudioManager.Instance?.PlaySound("Hurt", 0.7f);
+                    DestroyUnit(unit);
+                    units.RemoveAt(i);
+                    if (baseHp <= 0)
+                    {
+                        AudioManager.Instance?.PlaySound("Lose", 0.8f);
+                        ResetRun();
+                        hud?.ShowHint("Base lost. Run restarted.");
+                    }
                 }
-            }
         }
     }
 
@@ -789,12 +805,16 @@ public class InkfrontPrototype : MonoBehaviour
     {
         if (unit.Body == null) return;
         unit.Hp -= amount;
-        unit.Body.transform.rotation *= Quaternion.Euler(
-            Random.Range(-1.6f, 1.6f),
-            Random.Range(-4.2f, 4.2f),
-            Random.Range(-1.6f, 1.6f));
+        AudioManager.Instance?.PlaySound("Hurt", 0.4f, Random.Range(0.9f, 1.1f));
+        var renderer = unit.Body.GetComponent<SpriteRenderer>();
+        if (renderer != null)
+        {
+            renderer.color = unit.Friendly ? new Color(0.72f, 0.95f, 1f, 1f) : new Color(1f, 0.58f, 0.42f, 1f);
+        }
+
         if (unit.Hp <= 0f)
         {
+            AudioManager.Instance?.PlaySound("Explosion", 0.6f);
             if (!unit.Friendly)
             {
                 kills++;
@@ -820,12 +840,15 @@ public class InkfrontPrototype : MonoBehaviour
 
     Unit CreateUnit(string name, Vector3 position, bool friendly, float hp, float speed)
     {
-        var body = GameObject.CreatePrimitive(friendly ? PrimitiveType.Capsule : PrimitiveType.Cylinder);
+        var body = CreateWorldSprite(
+            friendly ? name : "Enemy " + name,
+            friendly ? DesertRoot + "Players/Tiles/tile_0004.png" : DesertRoot + "Enemies/Tiles/Yellow/SPR_Player_Yellow_1.png",
+            position,
+            friendly ? new Vector2(0.95f, 0.95f) : new Vector2(1f, 1f),
+            friendly ? Color.white : new Color(1f, 0.88f, 0.72f, 1f),
+            friendly ? 50 : 48);
         body.name = friendly ? name : "Enemy " + name;
         body.transform.SetParent(unitRoot);
-        body.transform.position = position;
-        body.transform.localScale = friendly ? new Vector3(0.42f, 0.55f, 0.42f) : new Vector3(0.48f, 0.42f, 0.48f);
-        body.GetComponent<Renderer>().material.color = friendly ? new Color(0.12f, 0.65f, 1f) : new Color(1f, 0.18f, 0.12f);
         return new Unit { Body = body, Friendly = friendly, Hp = hp, MaxHp = hp, Speed = speed, Target = friendly ? new Vector3(7f, 0.35f, 0f) : new Vector3(-7f, 0.35f, 0f) };
     }
 
@@ -1146,40 +1169,219 @@ public class InkfrontPrototype : MonoBehaviour
 
     void CreateFlash(Vector3 position, Color color, float scale)
     {
-        var flash = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        flash.name = "Hit Flash";
-        flash.transform.SetParent(effectRoot);
-        flash.transform.position = position + Vector3.up * 0.2f;
-        flash.transform.localScale = Vector3.one * scale;
-        flash.GetComponent<Renderer>().material.color = color;
+        var flash = CreateWorldSprite(
+            "Hit Flash",
+            DesertRoot + "Weapons/Tiles/Reticles/SPR_Tiles_Reticles_4.png",
+            position + Vector3.up * 0.2f,
+            Vector2.one * Mathf.Max(0.55f, scale * 2.2f),
+            color,
+            90);
+        flash.transform.SetParent(effectRoot, true);
         Destroy(flash, 0.22f);
     }
 
     void CreateFallbackGeometry()
     {
-        CreatePlane("Frontline Table", new Vector3(0f, -0.055f, 0f), new Vector3(16.6f, 0.045f, 10.9f), new Color(0.055f, 0.08f, 0.095f));
-        CreateBase("Alliance Core", new Vector3(-7.4f, 0.28f, 0f), new Color(0.1f, 0.55f, 0.95f));
-        CreateBase("Enemy Gate", new Vector3(7.4f, 0.28f, 0f), new Color(1f, 0.2f, 0.16f));
+        EnsureDesertDressing();
     }
 
-    void CreateBase(string name, Vector3 position, Color color)
+    void ClearLegacyDressing()
     {
-        var baseObj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        baseObj.name = name;
-        baseObj.transform.SetParent(worldRoot);
-        baseObj.transform.position = position;
-        baseObj.transform.localScale = new Vector3(0.9f, 0.56f, 2.5f);
-        baseObj.GetComponent<Renderer>().material.color = color;
+        var legacy = GameObject.Find(LegacyDressingRootName);
+        if (legacy != null)
+        {
+            Destroy(legacy);
+        }
     }
 
-    void CreatePlane(string name, Vector3 position, Vector3 scale, Color color)
+    void ClearDesertDressing()
     {
-        var plane = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        plane.name = name;
-        plane.transform.SetParent(worldRoot);
-        plane.transform.position = position;
-        plane.transform.localScale = scale;
-        plane.GetComponent<Renderer>().material.color = color;
+        var existing = GameObject.Find(DesertDressingRootName);
+        if (existing != null)
+        {
+            if (Application.isPlaying)
+            {
+                existing.name = "Old " + DesertDressingRootName;
+                Destroy(existing);
+            }
+            else
+            {
+                DestroyImmediate(existing);
+            }
+        }
+    }
+
+    void EnsureDesertDressing()
+    {
+        if (GameObject.Find(DesertDressingRootName) != null) return;
+
+        var root = new GameObject(DesertDressingRootName).transform;
+        root.SetParent(worldRoot, false);
+
+        for (int x = -12; x <= 12; x++)
+        {
+            for (int z = -7; z <= 7; z++)
+            {
+                var id = SandTileId(x, z);
+                CreateWorldSprite("Sand Tile", TilePath(id), new Vector3(x, 0f, z), Vector2.one * 1.02f, Color.white, -30).transform.SetParent(root, true);
+            }
+        }
+
+        BuildCompound(root, "Alliance Compound", -10, -7, -4, 4, new[] { 1, 2, 19, 20 }, new Color(0.9f, 0.84f, 1f, 1f));
+        BuildCompound(root, "Raider Compound", 7, 10, -4, 4, new[] { 10, 11, 12, 28 }, new Color(0.94f, 0.95f, 1f, 1f));
+        BuildBorder(root);
+        BuildRoad(root);
+
+        CreateBase("Alliance Bunker", new Vector3(-8.6f, 0.08f, 0f), new Color(0.82f, 0.95f, 1f, 1f)).transform.SetParent(root, true);
+        CreateBase("Raider Outpost", new Vector3(8.6f, 0.08f, 0f), new Color(1f, 0.74f, 0.62f, 1f)).transform.SetParent(root, true);
+
+        for (int z = -3; z <= 3; z += 3)
+        {
+            CreateWorldSprite("Blue Cover", TilePath(167), new Vector3(-5.6f, 0.05f, z), Vector2.one, Color.white, -10).transform.SetParent(root, true);
+            CreateWorldSprite("Red Cover", TilePath(172), new Vector3(5.6f, 0.05f, z), Vector2.one, Color.white, -10).transform.SetParent(root, true);
+        }
+
+        var props = new[]
+        {
+            new Vector3(-11f, 0.06f, -6f), new Vector3(-6.4f, 0.06f, 5.4f),
+            new Vector3(6.4f, 0.06f, -5.4f), new Vector3(11f, 0.06f, 6f)
+        };
+
+        for (int i = 0; i < props.Length; i++)
+        {
+            var path = TilePath(i % 3 == 0 ? 99 : i % 3 == 1 ? 105 : 42);
+            CreateWorldSprite("Desert Prop", path, props[i], Vector2.one * 1.05f, Color.white, -8).transform.SetParent(root, true);
+        }
+    }
+
+    GameObject CreateBase(string name, Vector3 position, Color color)
+    {
+        return CreateWorldSprite(name, TilePath(151), position, new Vector2(1.8f, 2.6f), color, -5);
+    }
+
+    void BuildRoad(Transform root)
+    {
+        for (int z = -7; z <= 7; z++)
+        {
+            CreateWorldSprite("Center Road", TilePath(11), new Vector3(-1f, 0.025f, z), Vector2.one * 1.05f, Color.white, -18).transform.SetParent(root, true);
+            CreateWorldSprite("Center Road", TilePath(12), new Vector3(0f, 0.025f, z), Vector2.one * 1.05f, Color.white, -18).transform.SetParent(root, true);
+            CreateWorldSprite("Center Road", TilePath(13), new Vector3(1f, 0.025f, z), Vector2.one * 1.05f, Color.white, -18).transform.SetParent(root, true);
+        }
+
+        for (int x = -6; x <= 6; x++)
+        {
+            if (Mathf.Abs(x) <= 1) continue;
+            CreateWorldSprite("Cross Lane", TilePath(20), new Vector3(x, 0.02f, 0f), Vector2.one * 1.04f, Color.white, -19).transform.SetParent(root, true);
+        }
+    }
+
+    void BuildCompound(Transform root, string name, int minX, int maxX, int minZ, int maxZ, int[] tileIds, Color tint)
+    {
+        for (var x = minX; x <= maxX; x++)
+        {
+            for (var z = minZ; z <= maxZ; z++)
+            {
+                var edge = x == minX || x == maxX || z == minZ || z == maxZ;
+                var id = edge ? tileIds[0] : tileIds[Mathf.Abs((x + z) % tileIds.Length)];
+                CreateWorldSprite(name, TilePath(id), new Vector3(x, 0.015f, z), Vector2.one * 1.03f, tint, edge ? -21 : -22).transform.SetParent(root, true);
+            }
+        }
+    }
+
+    void BuildBorder(Transform root)
+    {
+        for (int x = -12; x <= 12; x++)
+        {
+            CreateWorldSprite("North Border", TilePath(20), new Vector3(x, 0.01f, 7f), Vector2.one * 1.03f, new Color(0.94f, 0.82f, 0.68f, 1f), -23).transform.SetParent(root, true);
+            CreateWorldSprite("South Border", TilePath(20), new Vector3(x, 0.01f, -7f), Vector2.one * 1.03f, new Color(0.94f, 0.82f, 0.68f, 1f), -23).transform.SetParent(root, true);
+        }
+    }
+
+    int SandTileId(int x, int z)
+    {
+        if ((x * 11 + z * 7) % 17 == 0) return 21;
+        if ((x + z) % 11 == 0) return 22;
+        return 19;
+    }
+
+    string TilePath(int oneBasedTileId)
+    {
+        return DesertRoot + "Tiles/Tiles/tile_" + Mathf.Max(0, oneBasedTileId - 1).ToString("0000") + ".png";
+    }
+
+    GameObject CreateWorldSprite(string name, string path, Vector3 position, Vector2 size, Color tint, int sortingOrder)
+    {
+        var obj = new GameObject(name);
+        obj.transform.position = position;
+        obj.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+
+        var renderer = obj.AddComponent<SpriteRenderer>();
+        renderer.sprite = LoadSprite(path, tint);
+        renderer.color = tint;
+        renderer.sortingOrder = sortingOrder;
+
+        if (renderer.sprite != null)
+        {
+            var spriteSize = renderer.sprite.bounds.size;
+            obj.transform.localScale = new Vector3(
+                spriteSize.x > 0f ? size.x / spriteSize.x : 1f,
+                spriteSize.y > 0f ? size.y / spriteSize.y : 1f,
+                1f);
+        }
+
+        return obj;
+    }
+
+    void FaceSpriteAlongX(Transform spriteTransform, float xDirection)
+    {
+        var scale = spriteTransform.localScale;
+        if (Mathf.Abs(xDirection) > 0.01f)
+        {
+            scale.x = Mathf.Abs(scale.x) * (xDirection < 0f ? -1f : 1f);
+            spriteTransform.localScale = scale;
+        }
+    }
+
+    Sprite LoadSprite(string path, Color fallbackColor)
+    {
+        var resourceKey = ResourceKeyFor(path);
+        if (!string.IsNullOrEmpty(resourceKey))
+        {
+            var resourceTexture = Resources.Load<Texture2D>(resourceKey);
+            if (resourceTexture != null)
+            {
+                return Sprite.Create(resourceTexture, new Rect(0f, 0f, resourceTexture.width, resourceTexture.height), new Vector2(0.5f, 0.5f), SpritePixelsPerUnit);
+            }
+        }
+
+#if UNITY_EDITOR
+        var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        if (texture != null)
+        {
+            return Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f), SpritePixelsPerUnit);
+        }
+#endif
+        var fallback = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+        fallback.SetPixel(0, 0, fallbackColor);
+        fallback.Apply();
+        return Sprite.Create(fallback, new Rect(0f, 0f, 1f, 1f), new Vector2(0.5f, 0.5f), 1f);
+    }
+
+    string ResourceKeyFor(string path)
+    {
+        var marker = "Tiles/Tiles/tile_";
+        var markerIndex = path.IndexOf(marker);
+        if (markerIndex >= 0 && path.EndsWith(".png"))
+        {
+            var tileName = path.Substring(markerIndex + "Tiles/Tiles/".Length, 9);
+            return "DesertShooterRuntime/" + tileName;
+        }
+
+        if (path.EndsWith("Players/Tiles/tile_0004.png")) return "DesertShooterRuntime/players_tile_0004";
+        if (path.EndsWith("Enemies/Tiles/Yellow/SPR_Player_Yellow_1.png")) return "DesertShooterRuntime/enemy_yellow_1";
+        if (path.EndsWith("Weapons/Tiles/Yellow/SPR_Tiles_Yellow_1.png")) return "DesertShooterRuntime/weapon_yellow_1";
+        if (path.EndsWith("Weapons/Tiles/Reticles/SPR_Tiles_Reticles_4.png")) return "DesertShooterRuntime/reticle_4";
+        return null;
     }
 
     Transform CreateChild(Transform parent, string name)
